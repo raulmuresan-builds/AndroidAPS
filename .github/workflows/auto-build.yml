@@ -28,6 +28,10 @@ on:
         description: 'Urca din nou ultimul xDrip+ chiar daca a mai fost salvat'
         type: boolean
         default: false
+      xdrip_versiune:
+        description: 'Optional: o versiune xDrip+ anume (ex. 2026.10.23), chiar daca e nightly'
+        type: string
+        default: ''
 
 concurrency:
   group: auto-build
@@ -137,6 +141,12 @@ jobs:
       - name: Verifica ultima versiune stabila xDrip+
         id: check
         run: |
+          WANTED="${{ inputs.xdrip_versiune }}"
+          if [ -n "$WANTED" ]; then
+            gh api "repos/NightscoutFoundation/xDrip/releases/tags/$WANTED" --jq .tag_name > /dev/null || { echo "::error::Nu exista versiunea xDrip+ $WANTED."; exit 1; }
+            echo "latest=$WANTED" >> "$GITHUB_OUTPUT"; echo "manual=true" >> "$GITHUB_OUTPUT"; echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "Versiune ceruta manual: $WANTED"; exit 0
+          fi
           LATEST=$(gh api repos/NightscoutFoundation/xDrip/releases/latest --jq .tag_name)
           echo "Ultima versiune stabila xDrip+: $LATEST | ultima salvata: ${LAST:-niciuna}"
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
@@ -186,5 +196,5 @@ jobs:
           done
 
       - name: Memoreaza versiunea salvata
-        if: steps.check.outputs.new == 'true'
+        if: steps.check.outputs.new == 'true' && steps.check.outputs.manual != 'true'
         run: gh variable set XDRIP_LAST_BUILT -R "$REPO" --body "${{ steps.check.outputs.latest }}"
